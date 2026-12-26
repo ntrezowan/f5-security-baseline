@@ -1,0 +1,169 @@
+{
+  "info": {
+    "name": "F5 iHealth",
+    "description": "Upload QKViews to iHealth, download the diagnostics report, and clean up. Uses the iHealth client ID and secret from the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{ihealth_token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "ihealth_api", "value": "https://ihealth2-api.f5.com/qkview-analyzer/api" }
+  ],
+  "item": [
+    {
+      "name": "Get token (valid 30 minutes)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('ihealth_token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "{{ihealth_client_id}}", "type": "string" },
+            { "key": "password", "value": "{{ihealth_client_secret}}", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "client_credentials", "type": "text" },
+            { "key": "scope", "value": "ihealth", "type": "text" }
+          ]
+        },
+        "url": "https://identity.account.f5.com/oauth2/ausp95ykc80HOU7SQ357/v1/token"
+      }
+    },
+    {
+      "name": "QKViews",
+      "item": [
+        {
+          "name": "List QKViews",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "url": "{{ihealth_api}}/qkviews"
+          }
+        },
+        {
+          "name": "Upload a QKView",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "qkview", "type": "file", "src": [] },
+                { "key": "visible_in_gui", "value": "True", "type": "text" }
+              ]
+            },
+            "url": "{{ihealth_api}}/qkviews"
+          }
+        },
+        {
+          "name": "QKView details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}"
+          }
+        },
+        {
+          "name": "Available tmsh commands",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}/commands"
+          }
+        },
+        {
+          "name": "Delete one QKView",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}"
+          }
+        },
+        {
+          "name": "Delete ALL QKViews",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api+json" }
+            ],
+            "url": "{{ihealth_api}}/qkviews"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Diagnostics report",
+      "item": [
+        {
+          "name": "PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}/diagnostics.pdf"
+          }
+        },
+        {
+          "name": "CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}/diagnostics.csv"
+          }
+        },
+        {
+          "name": "XML",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "User-Agent", "value": "ihealth-client" },
+              { "key": "Accept", "value": "application/vnd.f5.ihealth.api" }
+            ],
+            "url": "{{ihealth_api}}/qkviews/{{qkview_id}}/diagnostics"
+          }
+        }
+      ]
+    }
+  ]
+}
