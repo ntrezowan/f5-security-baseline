@@ -1,0 +1,53 @@
+---
+# Saves encrypted UCS archives and WAF policies from BIG-IP,
+# and config backups from F5OS.
+- name: Back up BIG-IP
+  hosts: bigip
+  gather_facts: false
+  vars:
+    stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y-%m-%d') }}"
+  tasks:
+    - name: Create the backup folder
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/{{ inventory_hostname }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+
+    - name: Save an encrypted UCS
+      f5networks.f5_modules.bigip_ucs_fetch:
+        src: "{{ inventory_hostname }}-{{ stamp }}.ucs"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}/{{ stamp }}.ucs"
+        encryption_password: "{{ vault_ucs_password }}"
+        async_timeout: 900
+        mode: "0600"
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Export WAF policies
+      f5networks.f5_modules.bigip_asm_policy_fetch:
+        name: "{{ item.name }}"
+        partition: "{{ item.partition }}"
+        file: "{{ item.name }}-{{ stamp }}.xml"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}"
+        provider: "{{ bigip_provider }}"
+      loop: "{{ asm_policies }}"
+      loop_control:
+        label: "{{ item.name }}"
+      delegate_to: localhost
+
+- name: Back up F5OS
+  hosts: f5os
+  gather_facts: false
+  vars:
+    stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y-%m-%d') }}"
+  tasks:
+    - name: Create a config backup and send it off the box
+      f5networks.f5os.f5os_config_backup:
+        name: "{{ inventory_hostname_short }}-{{ stamp }}"
+        protocol: sftp
+        remote_host: "{{ f5os_backup_host }}"
+        remote_user: "{{ vault_backup_user }}"
+        remote_password: "{{ vault_backup_password }}"
+        remote_path: "{{ f5os_backup_path }}/{{ inventory_hostname_short }}-{{ stamp }}"
+        force: true

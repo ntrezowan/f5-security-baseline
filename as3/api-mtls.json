@@ -1,0 +1,181 @@
+{
+  "class": "AS3",
+  "action": "deploy",
+  "persist": true,
+  "declaration": {
+    "class": "ADC",
+    "schemaVersion": "3.50.0",
+    "id": "api",
+    "label": "Partner API with client certificates, WAF and allow list",
+    "Api": {
+      "class": "Tenant",
+      "partner": {
+        "class": "Application",
+        "service": {
+          "class": "Service_HTTPS",
+          "remark": "No port 80 listener",
+          "virtualAddresses": [
+            "203.0.113.20"
+          ],
+          "virtualPort": 443,
+          "redirect80": false,
+          "snat": "auto",
+          "persistenceMethods": [],
+          "pool": "api_pool",
+          "serverTLS": "client_side_tls",
+          "clientTLS": "server_side_tls",
+          "profileHTTP": {
+            "use": "http_profile"
+          },
+          "policyWAF": {
+            "use": "waf_policy"
+          },
+          "policyFirewallEnforced": {
+            "use": "firewall_policy"
+          },
+          "securityLogProfiles": [
+            {
+              "bigip": "/Common/Shared/waf_log"
+            },
+            {
+              "bigip": "/Common/Shared/firewall_log"
+            }
+          ],
+          "iRules": [
+            {
+              "bigip": "/Common/mtls-identity"
+            }
+          ]
+        },
+        "api_pool": {
+          "class": "Pool",
+          "monitors": [
+            {
+              "use": "api_health"
+            }
+          ],
+          "members": [
+            {
+              "servicePort": 8443,
+              "serverAddresses": [
+                "192.0.2.111",
+                "192.0.2.112"
+              ]
+            }
+          ]
+        },
+        "api_health": {
+          "class": "Monitor",
+          "monitorType": "https",
+          "send": "GET /healthz HTTP/1.1\r\nHost: api.example.com\r\nConnection: close\r\n\r\n",
+          "receive": "200 OK"
+        },
+        "http_profile": {
+          "class": "HTTP_Profile",
+          "hstsInsert": true,
+          "hstsPeriod": 31536000,
+          "hstsIncludeSubdomains": false,
+          "xForwardedFor": true,
+          "trustXFF": false
+        },
+        "api_certificate": {
+          "class": "Certificate",
+          "certificate": {
+            "bigip": "/Common/api.example.com.crt"
+          },
+          "privateKey": {
+            "bigip": "/Common/api.example.com.key"
+          }
+        },
+        "client_side_tls": {
+          "class": "TLS_Server",
+          "remark": "Client certificate required on every connection",
+          "certificates": [
+            {
+              "certificate": "api_certificate"
+            }
+          ],
+          "authenticationMode": "require",
+          "authenticationFrequency": "every-time",
+          "authenticationTrustCA": {
+            "bigip": "/Common/partner-ca.crt"
+          },
+          "authenticationInviteCA": {
+            "bigip": "/Common/partner-ca.crt"
+          },
+          "cacheTimeout": 0,
+          "cipherGroup": {
+            "bigip": "/Common/Shared/modern_ciphers"
+          },
+          "ssl3Enabled": false,
+          "tls1_0Enabled": false,
+          "tls1_1Enabled": false,
+          "tls1_2Enabled": true,
+          "tls1_3Enabled": true,
+          "renegotiationEnabled": false,
+          "secureRenegotiation": "require-strict"
+        },
+        "server_side_tls": {
+          "class": "TLS_Client",
+          "remark": "Re-encrypt and verify the server certificate",
+          "cipherGroup": {
+            "bigip": "/Common/Shared/modern_ciphers"
+          },
+          "trustCA": {
+            "bigip": "/Common/internal-ca.crt"
+          },
+          "validateCertificate": true,
+          "serverName": "api.internal.example.com",
+          "tls1_0Enabled": false,
+          "tls1_1Enabled": false,
+          "tls1_2Enabled": true,
+          "tls1_3Enabled": true
+        },
+        "waf_policy": {
+          "class": "WAF_Policy",
+          "remark": "Pulled from waf/api.json",
+          "url": "https://config.example.com/waf/api.json",
+          "ignoreChanges": false
+        },
+        "firewall_policy": {
+          "class": "Firewall_Policy",
+          "rules": [
+            {
+              "use": "firewall_rules"
+            }
+          ]
+        },
+        "firewall_rules": {
+          "class": "Firewall_Rule_List",
+          "remark": "Partner networks only",
+          "rules": [
+            {
+              "name": "allow-partners",
+              "action": "accept",
+              "protocol": "tcp",
+              "loggingEnabled": true,
+              "source": {
+                "addressLists": [
+                  {
+                    "bigip": "/Common/Shared/partner_sources"
+                  }
+                ]
+              },
+              "destination": {
+                "ports": [
+                  "443"
+                ]
+              }
+            },
+            {
+              "name": "drop-all",
+              "action": "drop",
+              "protocol": "any",
+              "loggingEnabled": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

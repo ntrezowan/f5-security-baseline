@@ -1,0 +1,83 @@
+{
+  "policy": {
+    "name": "api",
+    "description": "API policy built from the OpenAPI file. Starts in transparent mode.",
+    "template": {
+      "name": "POLICY_TEMPLATE_API_SECURITY"
+    },
+    "applicationLanguage": "utf-8",
+    "caseInsensitive": false,
+    "enforcementMode": "transparent",
+    "open-api-files": [
+      {
+        "link": "https://config.example.com/openapi/partner-api.json"
+      }
+    ],
+    "general": {
+      "trustXff": false,
+      "enforcementReadinessPeriod": 7
+    },
+    "policy-builder": {
+      "learningMode": "manual"
+    },
+    "signature-settings": {
+      "signatureStaging": true,
+      "minimumAccuracyForAutoAddedSignatures": "medium"
+    },
+    "signature-sets": [
+      {
+        "name": "All Signatures",
+        "alarm": true,
+        "block": false,
+        "learn": true
+      },
+      {
+        "name": "High Accuracy Signatures",
+        "alarm": true,
+        "block": true,
+        "learn": true
+      }
+    ],
+    "blocking-settings": {
+      "violations": [
+        {
+          "name": "VIOL_EVASION",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_HTTP_PROTOCOL",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_JSON_FORMAT",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_METHOD",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_THREAT_CAMPAIGN",
+          "alarm": true,
+          "block": true
+        }
+      ]
+    },
+    "response-pages": [
+      {
+        "responsePageType": "default",
+        "responseActionType": "custom",
+        "responseHeader": "HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nContent-Type: application/json; charset=utf-8\r\nConnection: close",
+        "responseContent": "{\"error\": \"request blocked\", \"support_id\": \"<%TS.request.ID()%>\"}"
+      }
+    ]
+  }
+}

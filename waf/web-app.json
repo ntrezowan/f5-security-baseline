@@ -1,0 +1,201 @@
+{
+  "policy": {
+    "name": "web-app",
+    "description": "Web app policy. Starts in transparent mode; switch to blocking after tuning.",
+    "template": {
+      "name": "POLICY_TEMPLATE_FUNDAMENTAL"
+    },
+    "applicationLanguage": "utf-8",
+    "caseInsensitive": false,
+    "enforcementMode": "transparent",
+    "general": {
+      "trustXff": false,
+      "enforcementReadinessPeriod": 7,
+      "maskCreditCardNumbersInRequest": true
+    },
+    "policy-builder": {
+      "learningMode": "manual"
+    },
+    "signature-settings": {
+      "signatureStaging": true,
+      "minimumAccuracyForAutoAddedSignatures": "medium"
+    },
+    "signature-sets": [
+      {
+        "name": "All Signatures",
+        "alarm": true,
+        "block": false,
+        "learn": true
+      },
+      {
+        "name": "High Accuracy Signatures",
+        "alarm": true,
+        "block": true,
+        "learn": true
+      },
+      {
+        "name": "SQL Injection Signatures",
+        "alarm": true,
+        "block": true,
+        "learn": true
+      },
+      {
+        "name": "Path Traversal Signatures",
+        "alarm": true,
+        "block": true,
+        "learn": true
+      }
+    ],
+    "threat-campaign-settings": {
+      "threatCampaignStaging": false
+    },
+    "blocking-settings": {
+      "violations": [
+        {
+          "name": "VIOL_EVASION",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_HTTP_PROTOCOL",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_FILETYPE",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_METHOD",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_COOKIE_MODIFIED",
+          "alarm": true,
+          "block": true,
+          "learn": true
+        },
+        {
+          "name": "VIOL_THREAT_CAMPAIGN",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_MALICIOUS_IP",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "name": "VIOL_DATA_GUARD",
+          "alarm": true,
+          "block": false
+        }
+      ]
+    },
+    "ip-intelligence": {
+      "enabled": true,
+      "ipIntelligenceCategories": [
+        {
+          "category": "BotNets",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Web Attacks",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Windows Exploits",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Infected Sources",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Denial of Service",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Phishing Proxies",
+          "alarm": true,
+          "block": true
+        },
+        {
+          "category": "Scanners",
+          "alarm": true,
+          "block": false
+        },
+        {
+          "category": "Tor Proxies",
+          "alarm": true,
+          "block": false
+        }
+      ]
+    },
+    "data-guard": {
+      "enabled": true,
+      "creditCardNumbers": true,
+      "usSocialSecurityNumbers": true,
+      "maskData": true
+    },
+    "methods": [
+      {
+        "name": "GET"
+      },
+      {
+        "name": "HEAD"
+      },
+      {
+        "name": "POST"
+      }
+    ],
+    "filetypes": [
+      {
+        "name": "bak",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "config",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "env",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "git",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "key",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "log",
+        "type": "explicit",
+        "allowed": false
+      },
+      {
+        "name": "sql",
+        "type": "explicit",
+        "allowed": false
+      }
+    ]
+  }
+}

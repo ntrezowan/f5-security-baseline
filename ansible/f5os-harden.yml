@@ -1,0 +1,53 @@
+---
+# Applies the files in f5os/ to each appliance, one at a time.
+# The IP allow list goes last because it can lock you out.
+- name: Harden F5OS
+  hosts: f5os
+  gather_facts: false
+  serial: 1
+  vars:
+    system: openconfig-system:system
+    settings:
+      - file: banner
+        path: "{{ system }}"
+      - file: dns-ntp
+        path: "{{ system }}"
+      - file: password-policy
+        path: "{{ system }}/aaa"
+      - file: session-timeouts
+        path: "{{ system }}/f5-system-settings:settings"
+      - file: ciphers
+        path: "{{ system }}/f5-security-ciphers:security"
+      - file: allowed-ips
+        path: "{{ system }}/f5-allowed-ips:allowed-ips"
+  tasks:
+    - name: Get an API token
+      ansible.builtin.include_tasks: tasks/f5os-token.yml
+
+    - name: Apply the hardening files
+      ansible.builtin.uri:
+        url: "{{ f5os_api }}/{{ item.path }}"
+        method: PATCH
+        headers: "{{ f5os_headers }}"
+        body: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../f5os/' ~ item.file ~ '.json') | from_json }}"
+        body_format: json
+        status_code: [200, 201, 204]
+      register: applied
+      until: applied is success
+      retries: 3
+      delay: 15
+      loop: "{{ settings }}"
+      loop_control:
+        label: "{{ item.file }}"
+      delegate_to: localhost
+
+    - name: Turn on appliance mode
+      ansible.builtin.uri:
+        url: "{{ f5os_api }}/{{ system }}/f5-security-appliance-mode:appliance-mode/f5-security-appliance-mode:config"
+        method: PATCH
+        headers: "{{ f5os_headers }}"
+        body: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../f5os/appliance-mode.json') | from_json }}"
+        body_format: json
+        status_code: [200, 201, 204]
+      when: f5os_appliance_mode
+      delegate_to: localhost

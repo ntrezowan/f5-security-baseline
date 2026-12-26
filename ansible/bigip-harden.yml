@@ -1,0 +1,22 @@
+---
+# Applies the BIG-IP hardening in bigip/onboarding.json, one unit at a time.
+- name: Harden BIG-IP
+  hosts: bigip
+  gather_facts: false
+  serial: 1
+  vars:
+    onboarding: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../bigip/onboarding.json') | from_json }}"
+    device_overrides:
+      Common:
+        system:
+          hostname: "{{ inventory_hostname }}"
+  tasks:
+    - name: Send the onboarding declaration
+      f5networks.f5_bigip.bigip_do_deploy:
+        content: "{{ onboarding | combine(device_overrides, recursive=True) }}"
+      register: onboarding_task
+
+    - name: Wait for the declaration to finish
+      f5networks.f5_bigip.bigip_do_deploy:
+        task_id: "{{ onboarding_task.task_id }}"
+        timeout: 900

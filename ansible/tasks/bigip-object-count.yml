@@ -1,0 +1,18 @@
+---
+# Counts virtual servers, pools and VLANs so they can be compared later.
+- name: Read BIG-IP objects
+  ansible.builtin.uri:
+    url: "https://{{ bigip_provider.server }}/mgmt/tm/{{ item }}?$select=fullPath"
+    url_username: "{{ bigip_provider.user }}"
+    url_password: "{{ bigip_provider.password }}"
+    force_basic_auth: true
+  loop:
+    - ltm/virtual
+    - ltm/pool
+    - net/vlan
+  register: objects
+  delegate_to: localhost
+
+- name: Keep the counts
+  ansible.builtin.set_fact:
+    object_count: "{{ objects.results | map(attribute='json') | map(attribute='items', default=[]) | map('length') | list }}"

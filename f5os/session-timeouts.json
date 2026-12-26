@@ -1,0 +1,8 @@
+{
+  "f5-system-settings:settings": {
+    "config": {
+      "idle-timeout": 900,
+      "sshd-idle-timeout": 900
+    }
+  }
+}

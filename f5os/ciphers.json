@@ -1,0 +1,31 @@
+{
+  "f5-security-ciphers:security": {
+    "services": {
+      "service": [
+        {
+          "name": "httpd",
+          "config": {
+            "name": "httpd",
+            "ssl-ciphersuite": "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256"
+          }
+        },
+        {
+          "name": "sshd",
+          "config": {
+            "name": "sshd",
+            "ciphers": [
+              "aes256-gcm@openssh.com",
+              "aes128-gcm@openssh.com",
+              "aes256-ctr",
+              "aes128-ctr"
+            ],
+            "kexalgorithms": [
+              "ecdh-sha2-nistp384",
+              "ecdh-sha2-nistp256"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

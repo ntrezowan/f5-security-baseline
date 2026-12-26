@@ -1,0 +1,104 @@
+---
+# Upgrades the standby BIG-IP: checks, encrypted backup, install on the spare
+# volume, reboot, then the same checks again. The old volume stays for rollback.
+# Run with --limit on the standby unit, fail over, then run on the other unit.
+- name: Upgrade BIG-IP
+  hosts: bigip
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y-%m-%d') }}"
+  tasks:
+    - name: Run the pre-upgrade checks
+      ansible.builtin.include_tasks: tasks/bigip-preflight.yml
+
+    - name: Read the software volumes
+      f5networks.f5_modules.bigip_command:
+        commands:
+          - show sys software status
+        provider: "{{ bigip_provider }}"
+      register: volumes
+      delegate_to: localhost
+
+    - name: Stop if the target volume is the active one
+      ansible.builtin.assert:
+        that:
+          - volumes.stdout[0] is not search(bigip_volume ~ ' .* yes ')
+        fail_msg: "{{ bigip_volume }} is active, set bigip_volume to a spare one"
+
+    - name: Count objects before the upgrade
+      ansible.builtin.include_tasks: tasks/bigip-object-count.yml
+
+    - name: Remember the counts
+      ansible.builtin.set_fact:
+        count_before: "{{ object_count }}"
+
+    - name: Save an encrypted UCS off the box
+      f5networks.f5_modules.bigip_ucs_fetch:
+        src: "{{ inventory_hostname }}-pre-upgrade-{{ stamp }}.ucs"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}-pre-upgrade-{{ stamp }}.ucs"
+        encryption_password: "{{ vault_ucs_password }}"
+        async_timeout: 900
+        mode: "0600"
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Upload the image
+      f5networks.f5_modules.bigip_software_image:
+        image: "{{ bigip_image }}"
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Install on the spare volume
+      f5networks.f5_modules.bigip_software_install:
+        image: "{{ bigip_image | basename }}"
+        volume: "{{ bigip_volume }}"
+        state: installed
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Confirm the reboot
+      ansible.builtin.pause:
+        prompt: "Reboot {{ inventory_hostname }} into {{ bigip_volume }}? Enter to go on, Ctrl+C then A to stop"
+
+    - name: Check it is still standby
+      ansible.builtin.include_tasks: tasks/bigip-preflight.yml
+
+    - name: Reboot into the new version
+      f5networks.f5_modules.bigip_software_install:
+        image: "{{ bigip_image | basename }}"
+        volume: "{{ bigip_volume }}"
+        state: activated
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Wait for the unit to come back
+      f5networks.f5_modules.bigip_wait:
+        delay: 60
+        sleep: 15
+        timeout: 3600
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Check the version and HA state
+      f5networks.f5_modules.bigip_command:
+        commands:
+          - show sys version
+          - show cm failover-status
+        wait_for:
+          - "result[0] contains {{ bigip_version }}"
+          - "result[1] contains {{ 'ACTIVE' if bigip_standalone | bool else 'STANDBY' }}"
+        retries: 40
+        interval: 15
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Count objects after the upgrade
+      ansible.builtin.include_tasks: tasks/bigip-object-count.yml
+
+    - name: Stop if any object is missing
+      ansible.builtin.assert:
+        that:
+          - object_count == count_before
+        fail_msg: "Before {{ count_before }}, after {{ object_count }} (virtual servers, pools, VLANs)"

@@ -1,0 +1,11 @@
+---
+# Shared connection and backup settings. Every vault_ value comes from
+# Ansible Vault or your secret manager.
+bigip_provider:
+  server: "{{ bigip_server | default(inventory_hostname) }}"
+  user: "{{ vault_bigip_user }}"
+  password: "{{ vault_bigip_password }}"
+  validate_certs: true
+  no_f5_teem: true
+
+backup_dir: /srv/f5-backup

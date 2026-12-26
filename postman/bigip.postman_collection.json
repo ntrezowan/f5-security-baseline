@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "BIG-IP: AS3 and DO",
+    "description": "Log in, dry-run and deploy the AS3 and DO files in this repo. Set the Postman working directory to the repo folder.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-F5-Auth-Token", "type": "string" },
+      { "key": "value", "value": "{{bigip_token}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Login",
+      "item": [
+        {
+          "name": "Get token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('bigip_token', pm.response.json().token.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{bigip_user}}\",\n  \"password\": \"{{bigip_password}}\",\n  \"loginProviderName\": \"tmos\"\n}"
+            },
+            "url": "https://{{bigip_host}}/mgmt/shared/authn/login"
+          }
+        },
+        {
+          "name": "Delete token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/authz/tokens/{{bigip_token}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "AS3",
+      "item": [
+        {
+          "name": "AS3 version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/info"
+          }
+        },
+        {
+          "name": "Current declaration",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare"
+          }
+        },
+        {
+          "name": "Dry run: shared",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/shared.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
+          }
+        },
+        {
+          "name": "Deploy: shared",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('as3_task', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/shared.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
+          }
+        },
+        {
+          "name": "Dry run: web app",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/web-app.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
+          }
+        },
+        {
+          "name": "Deploy: web app",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('as3_task', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/web-app.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
+          }
+        },
+        {
+          "name": "Dry run: API with mTLS",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/api-mtls.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
+          }
+        },
+        {
+          "name": "Deploy: API with mTLS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('as3_task', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "as3/api-mtls.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
+          }
+        },
+        {
+          "name": "Deploy status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/task/{{as3_task}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Declarative Onboarding",
+      "item": [
+        {
+          "name": "DO version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/declarative-onboarding/info"
+          }
+        },
+        {
+          "name": "Apply device hardening",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "bigip/onboarding.json" } },
+            "url": "https://{{bigip_host}}/mgmt/shared/declarative-onboarding"
+          }
+        },
+        {
+          "name": "Hardening status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/declarative-onboarding"
+          }
+        }
+      ]
+    }
+  ]
+}

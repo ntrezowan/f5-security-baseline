@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "1.36.0",
+  "class": "Device",
+  "label": "BIG-IP hardening: access, ciphers, passwords, logging",
+  "async": true,
+  "Common": {
+    "class": "Tenant",
+    "system": {
+      "class": "System",
+      "hostname": "bigip01.example.com",
+      "autoPhonehome": false,
+      "cliInactivityTimeout": 900,
+      "consoleInactivityTimeout": 900,
+      "guiAuditLog": true,
+      "mcpAuditLog": "enable",
+      "tmshAuditLog": true,
+      "guiSecurityBanner": true,
+      "guiSecurityBannerText": "Authorized use only. Activity on this system is monitored and logged."
+    },
+    "dns": {
+      "class": "DNS",
+      "nameServers": [
+        "192.0.2.53",
+        "192.0.2.54"
+      ],
+      "search": [
+        "example.com"
+      ]
+    },
+    "ntp": {
+      "class": "NTP",
+      "servers": [
+        "ntp1.example.com",
+        "ntp2.example.com"
+      ],
+      "timezone": "UTC"
+    },
+    "passwordPolicy": {
+      "class": "PasswordPolicy",
+      "policyEnforcementEnabled": true,
+      "minLength": 15,
+      "requiredLowercase": 1,
+      "requiredUppercase": 1,
+      "requiredNumeric": 1,
+      "requiredSpecial": 1,
+      "passwordMemory": 12,
+      "maxLoginFailures": 5,
+      "lockoutDurationSeconds": 900,
+      "minDurationDays": 1,
+      "maxDurationDays": 365,
+      "expirationWarningDays": 14
+    },
+    "sshd": {
+      "class": "SSHD",
+      "allow": [
+        "192.0.2.0/24"
+      ],
+      "banner": "Authorized use only. Activity on this system is monitored and logged.",
+      "inactivityTimeout": 900,
+      "loginGraceTime": 60,
+      "maxAuthTries": 3,
+      "protocol": 2,
+      "ciphers": [
+        "aes256-gcm@openssh.com",
+        "aes128-gcm@openssh.com",
+        "aes256-ctr",
+        "aes128-ctr"
+      ],
+      "kexAlgorithms": [
+        "ecdh-sha2-nistp384",
+        "ecdh-sha2-nistp256"
+      ],
+      "MACS": [
+        "hmac-sha2-512",
+        "hmac-sha2-256"
+      ]
+    },
+    "httpd": {
+      "class": "HTTPD",
+      "allow": [
+        "192.0.2.0/24"
+      ],
+      "authPamIdleTimeout": 900,
+      "maxClients": 10,
+      "sslProtocol": "all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1",
+      "sslCiphersuite": [
+        "ECDHE-ECDSA-AES256-GCM-SHA384",
+        "ECDHE-RSA-AES256-GCM-SHA384",
+        "ECDHE-ECDSA-AES128-GCM-SHA256",
+        "ECDHE-RSA-AES128-GCM-SHA256"
+      ]
+    },
+    "snmp": {
+      "class": "SnmpAgent",
+      "contact": "netops@example.com",
+      "location": "dc1",
+      "allowList": [
+        "192.0.2.60"
+      ],
+      "snmpV1": false,
+      "snmpV2c": false
+    },
+    "syslogPrimary": {
+      "class": "SyslogRemoteServer",
+      "host": "192.0.2.50",
+      "remotePort": 514
+    },
+    "syslogSecondary": {
+      "class": "SyslogRemoteServer",
+      "host": "192.0.2.51",
+      "remotePort": 514
+    },
+    "adminSources": {
+      "class": "NetAddressList",
+      "remark": "Admin network and jump hosts",
+      "addresses": [
+        "192.0.2.0/24"
+      ]
+    },
+    "haPeers": {
+      "class": "NetAddressList",
+      "remark": "Management addresses of the HA pair",
+      "addresses": [
+        "198.51.100.11",
+        "198.51.100.12"
+      ]
+    },
+    "monitoringSources": {
+      "class": "NetAddressList",
+      "remark": "SNMP pollers",
+      "addresses": [
+        "192.0.2.60"
+      ]
+    },
+    "adminPorts": {
+      "class": "NetPortList",
+      "remark": "SSH and HTTPS",
+      "ports": [
+        22,
+        443
+      ]
+    },
+    "snmpPorts": {
+      "class": "NetPortList",
+      "remark": "SNMP",
+      "ports": [
+        161
+      ]
+    },
+    "managementFirewall": {
+      "class": "ManagementIpFirewall",
+      "remark": "Allow admins, HA peer and monitoring, drop the rest",
+      "rules": [
+        {
+          "name": "allow-ha-peers",
+          "action": "accept",
+          "protocol": "any",
+          "source": {
+            "addressLists": [
+              "/Common/haPeers"
+            ]
+          }
+        },
+        {
+          "name": "allow-admins",
+          "action": "accept",
+          "protocol": "tcp",
+          "loggingEnabled": true,
+          "source": {
+            "addressLists": [
+              "/Common/adminSources"
+            ]
+          },
+          "destination": {
+            "portLists": [
+              "/Common/adminPorts"
+            ]
+          }
+        },
+        {
+          "name": "allow-snmp",
+          "action": "accept",
+          "protocol": "udp",
+          "source": {
+            "addressLists": [
+              "/Common/monitoringSources"
+            ]
+          },
+          "destination": {
+            "portLists": [
+              "/Common/snmpPorts"
+            ]
+          }
+        },
+        {
+          "name": "drop-all",
+          "action": "drop",
+          "protocol": "any",
+          "loggingEnabled": true
+        }
+      ]
+    }
+  }
+}

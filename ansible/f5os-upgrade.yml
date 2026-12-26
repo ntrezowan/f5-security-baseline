@@ -1,0 +1,105 @@
+---
+# Upgrades F5OS on one appliance: health check, tenants on standby, rollback
+# image staged, config backup, install, then the health check again.
+# Run with --limit on the standby appliance, fail over, then run on the other.
+- name: Upgrade F5OS
+  hosts: f5os
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y-%m-%d') }}"
+  tasks:
+    - name: Get an API token
+      ansible.builtin.include_tasks: tasks/f5os-token.yml
+
+    - name: Check appliance health
+      ansible.builtin.include_tasks: tasks/f5os-health.yml
+
+    - name: Check every tenant on this appliance
+      ansible.builtin.include_tasks: tasks/bigip-preflight.yml
+      vars:
+        bigip_server: "{{ tenant }}"
+        bigip_standalone: "{{ hostvars[tenant].bigip_standalone }}"
+      loop: "{{ f5os_tenants }}"
+      loop_control:
+        loop_var: tenant
+
+    - name: Create a config backup and send it off the box
+      f5networks.f5os.f5os_config_backup:
+        name: "{{ inventory_hostname_short }}-pre-upgrade-{{ stamp }}"
+        protocol: sftp
+        remote_host: "{{ f5os_backup_host }}"
+        remote_user: "{{ vault_backup_user }}"
+        remote_password: "{{ vault_backup_password }}"
+        remote_path: "{{ f5os_backup_path }}/{{ inventory_hostname_short }}-pre-upgrade-{{ stamp }}"
+        force: true
+
+    - name: Import the new image
+      f5networks.f5os.f5os_system_image_import:
+        remote_image_url: "{{ f5os_image_url }}"
+        local_path: images/staging
+        state: import
+      register: image_import
+
+    - name: Wait for the import
+      f5networks.f5os.f5os_system_image_import:
+        remote_image_url: "{{ f5os_image_url }}"
+        local_path: images/staging
+        operation_id: "{{ image_import.operation_id }}"
+        timeout: 3600
+        state: present
+      when: image_import is changed
+
+    - name: Get a fresh API token
+      ansible.builtin.include_tasks: tasks/f5os-token.yml
+
+    - name: Wait until the new and rollback images are ready
+      ansible.builtin.uri:
+        url: "{{ f5os_api }}/openconfig-system:system/f5-system-image:image/state"
+        headers: "{{ f5os_headers }}"
+        return_content: true
+      register: images
+      vars:
+        ready: >-
+          {{ images.json['f5-system-image:state'].iso.iso
+             | selectattr('status', 'equalto', 'ready')
+             | map(attribute='version-iso') | list }}
+      until: f5os_version in ready and f5os_rollback_version in ready
+      retries: 30
+      delay: 20
+      delegate_to: localhost
+
+    - name: Confirm the reboot
+      ansible.builtin.pause:
+        prompt: >-
+          Upgrade {{ inventory_hostname }} to {{ f5os_version }}? It reboots with
+          every tenant on it. Enter to go on, Ctrl+C then A to stop
+
+    - name: Install the new version
+      f5networks.f5os.f5os_system_image_install:
+        image_version: "{{ f5os_version }}"
+        state: install
+
+    - name: Wait for the install to finish
+      f5networks.f5os.f5os_system_image_install:
+        image_version: "{{ f5os_version }}"
+        timeout: 3600
+        state: present
+
+    - name: Wait for the tenants
+      f5networks.f5os.f5os_tenant_wait:
+        name: "{{ tenant | split('.') | first }}"
+        state: api-ready
+        delay: 30
+        sleep: 30
+        timeout: 1800
+      loop: "{{ f5os_tenants }}"
+      loop_control:
+        loop_var: tenant
+
+    - name: Get a token after the reboot
+      ansible.builtin.include_tasks: tasks/f5os-token.yml
+
+    - name: Check appliance health again
+      ansible.builtin.include_tasks: tasks/f5os-health.yml

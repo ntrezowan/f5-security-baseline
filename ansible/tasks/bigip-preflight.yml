@@ -1,0 +1,47 @@
+---
+# Stops unless the BIG-IP is standby, in sync, has a valid config, and has no
+# macOS "._" files in the filestore, which can crash mcpd on the next reboot.
+- name: Read HA state and check the config
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show cm failover-status
+      - show cm sync-status
+      - load sys config verify
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: preflight
+  delegate_to: localhost
+
+- name: Stop if the unit is active or out of sync
+  ansible.builtin.assert:
+    that:
+      - preflight.stdout[0] is search('Status +STANDBY')
+      - preflight.stdout[1] is search('Status +In Sync')
+    fail_msg: "{{ bigip_provider.server }} is not standby and in sync"
+  when: not (bigip_standalone | default(false) | bool)
+
+- name: Stop if the config does not load cleanly
+  ansible.builtin.assert:
+    that:
+      - preflight.stdout[2] is not search('(?i)(syntax|configuration|unexpected) error')
+    fail_msg: "{{ bigip_provider.server }} has config errors"
+
+- name: Count macOS files in the filestore
+  ansible.builtin.uri:
+    url: "https://{{ bigip_provider.server }}/mgmt/tm/util/bash"
+    method: POST
+    url_username: "{{ bigip_provider.user }}"
+    url_password: "{{ bigip_provider.password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      command: run
+      utilCmdArgs: "-c \"find /config/filestore -name '._*' | wc -l\""
+  register: filestore
+  delegate_to: localhost
+
+- name: Stop if the filestore has macOS files
+  ansible.builtin.assert:
+    that:
+      - filestore.json.commandResult | trim == '0'
+    fail_msg: "Remove the ._ files from /config/filestore on {{ bigip_provider.server }} first"

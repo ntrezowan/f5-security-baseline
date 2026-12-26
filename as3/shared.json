@@ -1,0 +1,146 @@
+{
+  "class": "AS3",
+  "action": "deploy",
+  "persist": true,
+  "declaration": {
+    "class": "ADC",
+    "schemaVersion": "3.50.0",
+    "id": "shared",
+    "label": "Shared ciphers, address lists and security logging",
+    "Common": {
+      "class": "Tenant",
+      "Shared": {
+        "class": "Application",
+        "template": "shared",
+        "modern_rule": {
+          "class": "Cipher_Rule",
+          "remark": "TLS 1.3 and ECDHE with AES-GCM only",
+          "cipherSuites": [
+            "TLS13-AES256-GCM-SHA384",
+            "TLS13-CHACHA20-POLY1305-SHA256",
+            "TLS13-AES128-GCM-SHA256",
+            "ECDHE+AES-GCM",
+            "ECDHE_ECDSA+AES-GCM"
+          ],
+          "namedGroups": [
+            "X25519",
+            "P256",
+            "P384"
+          ],
+          "signatureAlgorithms": [
+            "ECDSA-SHA256",
+            "ECDSA-SHA384",
+            "RSA-PSS-SHA256",
+            "RSA-PSS-SHA384",
+            "RSA-PKCS1-SHA256",
+            "RSA-PKCS1-SHA384"
+          ]
+        },
+        "modern_ciphers": {
+          "class": "Cipher_Group",
+          "remark": "Cipher group used by every TLS profile",
+          "order": "strength",
+          "allowCipherRules": [
+            {
+              "use": "modern_rule"
+            }
+          ]
+        },
+        "blocked_sources": {
+          "class": "Firewall_Address_List",
+          "remark": "Sources dropped on every virtual server",
+          "addresses": [
+            "198.51.100.66",
+            "198.51.100.128/28"
+          ]
+        },
+        "partner_sources": {
+          "class": "Firewall_Address_List",
+          "remark": "Partner networks allowed to call the API",
+          "addresses": [
+            "198.51.100.32/28"
+          ]
+        },
+        "log_pool": {
+          "class": "Pool",
+          "remark": "Remote log collectors",
+          "monitors": [
+            "tcp"
+          ],
+          "members": [
+            {
+              "servicePort": 6514,
+              "serverAddresses": [
+                "192.0.2.50",
+                "192.0.2.51"
+              ]
+            }
+          ]
+        },
+        "log_hsl": {
+          "class": "Log_Destination",
+          "type": "remote-high-speed-log",
+          "protocol": "tcp",
+          "distribution": "adaptive",
+          "pool": {
+            "use": "log_pool"
+          }
+        },
+        "log_syslog": {
+          "class": "Log_Destination",
+          "type": "remote-syslog",
+          "format": "rfc5424",
+          "remoteHighSpeedLog": {
+            "use": "log_hsl"
+          }
+        },
+        "log_publisher": {
+          "class": "Log_Publisher",
+          "destinations": [
+            {
+              "use": "log_syslog"
+            }
+          ]
+        },
+        "firewall_log": {
+          "class": "Security_Log_Profile",
+          "remark": "Dropped and rejected packets",
+          "network": {
+            "publisher": {
+              "use": "log_publisher"
+            },
+            "logRuleMatchDrops": true,
+            "logRuleMatchRejects": true,
+            "logIpErrors": true,
+            "logTcpErrors": true
+          }
+        },
+        "waf_log": {
+          "class": "Security_Log_Profile",
+          "remark": "Illegal requests, including staged signatures",
+          "application": {
+            "localStorage": false,
+            "remoteStorage": "remote",
+            "protocol": "tcp",
+            "facility": "local3",
+            "maxEntryLength": "10k",
+            "responseLogging": "none",
+            "servers": [
+              {
+                "address": "192.0.2.50",
+                "port": "6515"
+              },
+              {
+                "address": "192.0.2.51",
+                "port": "6515"
+              }
+            ],
+            "storageFilter": {
+              "requestType": "illegal-including-staged-signatures"
+            }
+          }
+        }
+      }
+    }
+  }
+}

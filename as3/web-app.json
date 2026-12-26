@@ -1,0 +1,177 @@
+{
+  "class": "AS3",
+  "action": "deploy",
+  "persist": true,
+  "declaration": {
+    "class": "ADC",
+    "schemaVersion": "3.50.0",
+    "id": "web",
+    "label": "HTTPS web app with WAF, firewall, HSTS and re-encryption",
+    "Web": {
+      "class": "Tenant",
+      "www": {
+        "class": "Application",
+        "service": {
+          "class": "Service_HTTPS",
+          "remark": "Port 80 redirects to 443",
+          "virtualAddresses": [
+            "203.0.113.10"
+          ],
+          "virtualPort": 443,
+          "redirect80": true,
+          "snat": "auto",
+          "pool": "web_pool",
+          "serverTLS": "client_side_tls",
+          "clientTLS": "server_side_tls",
+          "profileHTTP": {
+            "use": "http_profile"
+          },
+          "policyWAF": {
+            "use": "waf_policy"
+          },
+          "policyFirewallEnforced": {
+            "use": "firewall_policy"
+          },
+          "securityLogProfiles": [
+            {
+              "bigip": "/Common/Shared/waf_log"
+            },
+            {
+              "bigip": "/Common/Shared/firewall_log"
+            }
+          ],
+          "iRules": [
+            {
+              "bigip": "/Common/security-headers"
+            }
+          ]
+        },
+        "web_pool": {
+          "class": "Pool",
+          "monitors": [
+            {
+              "use": "web_health"
+            }
+          ],
+          "members": [
+            {
+              "servicePort": 8443,
+              "serverAddresses": [
+                "192.0.2.101",
+                "192.0.2.102"
+              ]
+            }
+          ]
+        },
+        "web_health": {
+          "class": "Monitor",
+          "monitorType": "https",
+          "send": "GET /healthz HTTP/1.1\r\nHost: www.example.com\r\nConnection: close\r\n\r\n",
+          "receive": "200 OK"
+        },
+        "http_profile": {
+          "class": "HTTP_Profile",
+          "hstsInsert": true,
+          "hstsPeriod": 31536000,
+          "hstsIncludeSubdomains": false,
+          "hstsPreload": false,
+          "xForwardedFor": true,
+          "trustXFF": false
+        },
+        "web_certificate": {
+          "class": "Certificate",
+          "certificate": {
+            "bigip": "/Common/www.example.com.crt"
+          },
+          "privateKey": {
+            "bigip": "/Common/www.example.com.key"
+          }
+        },
+        "client_side_tls": {
+          "class": "TLS_Server",
+          "remark": "TLS 1.2 and 1.3 only",
+          "certificates": [
+            {
+              "certificate": "web_certificate"
+            }
+          ],
+          "cipherGroup": {
+            "bigip": "/Common/Shared/modern_ciphers"
+          },
+          "ssl3Enabled": false,
+          "tls1_0Enabled": false,
+          "tls1_1Enabled": false,
+          "tls1_2Enabled": true,
+          "tls1_3Enabled": true,
+          "renegotiationEnabled": false,
+          "secureRenegotiation": "require-strict"
+        },
+        "server_side_tls": {
+          "class": "TLS_Client",
+          "remark": "Re-encrypt and verify the server certificate",
+          "cipherGroup": {
+            "bigip": "/Common/Shared/modern_ciphers"
+          },
+          "trustCA": {
+            "bigip": "/Common/internal-ca.crt"
+          },
+          "validateCertificate": true,
+          "serverName": "www.internal.example.com",
+          "tls1_0Enabled": false,
+          "tls1_1Enabled": false,
+          "tls1_2Enabled": true,
+          "tls1_3Enabled": true
+        },
+        "waf_policy": {
+          "class": "WAF_Policy",
+          "remark": "Pulled from waf/web-app.json",
+          "url": "https://config.example.com/waf/web-app.json",
+          "ignoreChanges": false
+        },
+        "firewall_policy": {
+          "class": "Firewall_Policy",
+          "rules": [
+            {
+              "use": "firewall_rules"
+            }
+          ]
+        },
+        "firewall_rules": {
+          "class": "Firewall_Rule_List",
+          "remark": "Public HTTPS, minus blocked sources",
+          "rules": [
+            {
+              "name": "drop-blocked-sources",
+              "action": "drop",
+              "protocol": "any",
+              "loggingEnabled": true,
+              "source": {
+                "addressLists": [
+                  {
+                    "bigip": "/Common/Shared/blocked_sources"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "allow-https",
+              "action": "accept",
+              "protocol": "tcp",
+              "destination": {
+                "ports": [
+                  "443"
+                ]
+              }
+            },
+            {
+              "name": "drop-all",
+              "action": "drop",
+              "protocol": "any",
+              "loggingEnabled": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

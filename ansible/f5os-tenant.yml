@@ -1,0 +1,31 @@
+---
+# Creates a BIG-IP tenant on rSeries, for example when moving to new hardware.
+# Run with --limit on one appliance, then restore the UCS on the new tenant.
+- name: Deploy a BIG-IP tenant
+  hosts: f5os
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Create and start the tenant
+      f5networks.f5os.f5os_tenant:
+        name: "{{ new_tenant.name }}"
+        image_name: "{{ new_tenant.image }}"
+        nodes: [1]
+        mgmt_ip: "{{ new_tenant.mgmt_ip }}"
+        mgmt_prefix: "{{ new_tenant.mgmt_prefix }}"
+        mgmt_gateway: "{{ new_tenant.mgmt_gateway }}"
+        vlans: "{{ new_tenant.vlans }}"
+        cpu_cores: "{{ new_tenant.cpu_cores }}"
+        memory: "{{ new_tenant.memory }}"
+        virtual_disk_size: "{{ new_tenant.disk_gb }}"
+        cryptos: enabled
+        running_state: deployed
+        state: present
+
+    - name: Wait until the tenant API answers
+      f5networks.f5os.f5os_tenant_wait:
+        name: "{{ new_tenant.name }}"
+        state: api-ready
+        delay: 60
+        sleep: 30
+        timeout: 1800

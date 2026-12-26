@@ -1,0 +1,35 @@
+---
+# BIG-IP connection, certificates, and upgrade target.
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: f5networks.f5_bigip.bigip
+ansible_user: "{{ vault_bigip_user }}"
+ansible_httpapi_password: "{{ vault_bigip_password }}"
+ansible_httpapi_port: 443
+ansible_httpapi_use_ssl: true
+ansible_httpapi_validate_certs: true
+
+# Set to true for a unit with no HA peer.
+bigip_standalone: false
+
+bigip_image: /srv/images/BIGIP-17.5.x-PLACEHOLDER_CHANGE_ME.iso
+bigip_version: PLACEHOLDER_CHANGE_ME
+bigip_volume: HD1.2
+
+# WAF policies tuned on the device, outside AS3.
+asm_policies:
+  - name: legacy-app
+    partition: Common
+
+tls_certificates:
+  - name: www.example.com
+    cert: "{{ vault_www_cert }}"
+    key: "{{ vault_www_key }}"
+  - name: api.example.com
+    cert: "{{ vault_api_cert }}"
+    key: "{{ vault_api_key }}"
+
+ca_certificates:
+  - name: internal-ca
+    cert: "{{ vault_internal_ca }}"
+  - name: partner-ca
+    cert: "{{ vault_partner_ca }}"

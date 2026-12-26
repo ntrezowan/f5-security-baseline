@@ -1,0 +1,25 @@
+{
+  "f5-allowed-ips:allowed-ips": {
+    "allowed-ip": [
+      {
+        "name": "admin-network",
+        "config": {
+          "ipv4": {
+            "address": "192.0.2.0",
+            "prefix-length": 24
+          }
+        }
+      },
+      {
+        "name": "snmp-poller",
+        "config": {
+          "ipv4": {
+            "address": "198.51.100.60",
+            "prefix-length": 32,
+            "port": 161
+          }
+        }
+      }
+    ]
+  }
+}

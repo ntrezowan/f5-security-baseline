@@ -1,0 +1,32 @@
+---
+# F5OS connection, hardening options, backup target, and upgrade versions.
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: f5networks.f5os.f5os
+ansible_user: "{{ vault_f5os_user }}"
+ansible_httpapi_password: "{{ vault_f5os_password }}"
+ansible_httpapi_port: 443
+ansible_httpapi_use_ssl: true
+ansible_httpapi_validate_certs: true
+
+f5os_api: "https://{{ inventory_hostname }}/api/data"
+
+# Appliance mode turns off root and bash on the appliance.
+f5os_appliance_mode: false
+
+f5os_backup_host: 192.0.2.70
+f5os_backup_path: /srv/f5-backup/f5os
+
+f5os_version: PLACEHOLDER_CHANGE_ME
+f5os_rollback_version: PLACEHOLDER_CHANGE_ME
+f5os_image_url: https://images.example.com/f5os/PLACEHOLDER_CHANGE_ME.iso
+
+new_tenant:
+  name: bigip03
+  image: PLACEHOLDER_CHANGE_ME
+  mgmt_ip: 192.0.2.23
+  mgmt_prefix: 24
+  mgmt_gateway: 192.0.2.1
+  vlans: [100, 200, 300]
+  cpu_cores: 4
+  memory: 14848
+  disk_gb: 120

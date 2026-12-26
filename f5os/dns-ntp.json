@@ -1,0 +1,53 @@
+{
+  "openconfig-system:system": {
+    "clock": {
+      "config": {
+        "timezone-name": "UTC"
+      }
+    },
+    "dns": {
+      "config": {
+        "search": [
+          "example.com"
+        ]
+      },
+      "servers": {
+        "server": [
+          {
+            "address": "192.0.2.53",
+            "config": {
+              "address": "192.0.2.53"
+            }
+          },
+          {
+            "address": "192.0.2.54",
+            "config": {
+              "address": "192.0.2.54"
+            }
+          }
+        ]
+      }
+    },
+    "ntp": {
+      "config": {
+        "enabled": true
+      },
+      "servers": {
+        "server": [
+          {
+            "address": "ntp1.example.com",
+            "config": {
+              "address": "ntp1.example.com"
+            }
+          },
+          {
+            "address": "ntp2.example.com",
+            "config": {
+              "address": "ntp2.example.com"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

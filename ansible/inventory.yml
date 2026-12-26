@@ -1,0 +1,16 @@
+---
+# Two rSeries appliances, each running one unit of a BIG-IP HA pair.
+all:
+  children:
+    f5os:
+      hosts:
+        rseries01.example.com:
+          f5os_tenants:
+            - bigip01.example.com
+        rseries02.example.com:
+          f5os_tenants:
+            - bigip02.example.com
+    bigip:
+      hosts:
+        bigip01.example.com:
+        bigip02.example.com:

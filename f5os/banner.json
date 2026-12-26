@@ -1,0 +1,8 @@
+{
+  "openconfig-system:system": {
+    "config": {
+      "login-banner": "Authorized use only.",
+      "motd-banner": "Authorized use only. Activity on this system is monitored and logged."
+    }
+  }
+}

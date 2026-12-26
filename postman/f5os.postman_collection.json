@@ -1,0 +1,172 @@
+{
+  "info": {
+    "name": "F5OS: rSeries hardening",
+    "description": "Log in, check health, and apply the F5OS files in this repo. Set the Postman working directory to the repo folder.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-Auth-Token", "type": "string" },
+      { "key": "value", "value": "{{f5os_token}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Get token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('f5os_token', pm.response.headers.get('X-Auth-Token'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "{{f5os_user}}", "type": "string" },
+            { "key": "password", "value": "{{f5os_password}}", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          { "key": "Content-Type", "value": "application/yang-data+json" }
+        ],
+        "url": "https://{{f5os_host}}/api/data/openconfig-system:system/aaa"
+      }
+    },
+    {
+      "name": "Check",
+      "item": [
+        {
+          "name": "Alarms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/alarms"
+          }
+        },
+        {
+          "name": "Software images",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-system-image:image/state"
+          }
+        },
+        {
+          "name": "Tenants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{f5os_host}}/api/data/f5-tenants:tenants"
+          }
+        },
+        {
+          "name": "Ciphers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-security-ciphers:security"
+          }
+        },
+        {
+          "name": "Allowed IPs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-allowed-ips:allowed-ips"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Harden",
+      "item": [
+        {
+          "name": "Banner",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/banner.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system"
+          }
+        },
+        {
+          "name": "DNS and NTP",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/dns-ntp.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system"
+          }
+        },
+        {
+          "name": "Password policy and token lifetime",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/password-policy.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/aaa"
+          }
+        },
+        {
+          "name": "Session timeouts",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/session-timeouts.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-system-settings:settings"
+          }
+        },
+        {
+          "name": "SSH and HTTPS ciphers",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/ciphers.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-security-ciphers:security"
+          }
+        },
+        {
+          "name": "Allowed IPs (can lock you out)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/allowed-ips.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-allowed-ips:allowed-ips"
+          }
+        },
+        {
+          "name": "Appliance mode (turns off root and bash)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/yang-data+json" }
+            ],
+            "body": { "mode": "file", "file": { "src": "f5os/appliance-mode.json" } },
+            "url": "https://{{f5os_host}}/api/data/openconfig-system:system/f5-security-appliance-mode:appliance-mode/f5-security-appliance-mode:config"
+          }
+        }
+      ]
+    }
+  ]
+}

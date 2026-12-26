@@ -1,0 +1,20 @@
+---
+# Logs in to the F5OS API and keeps the token for later calls.
+- name: Log in to F5OS
+  ansible.builtin.uri:
+    url: "{{ f5os_api }}/openconfig-system:system/aaa"
+    url_username: "{{ vault_f5os_user }}"
+    url_password: "{{ vault_f5os_password }}"
+    force_basic_auth: true
+    headers:
+      Content-Type: application/yang-data+json
+  register: f5os_login
+  no_log: true
+  delegate_to: localhost
+
+- name: Keep the token
+  ansible.builtin.set_fact:
+    f5os_headers:
+      Content-Type: application/yang-data+json
+      X-Auth-Token: "{{ f5os_login.x_auth_token }}"
+  no_log: true

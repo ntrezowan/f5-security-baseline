@@ -1,0 +1,54 @@
+---
+# Loads certificates and iRules, then deploys the AS3 declarations.
+# Run it on one unit of an HA pair; config sync carries it to the other.
+- name: Deploy BIG-IP apps
+  hosts: bigip[0]
+  gather_facts: false
+  tasks:
+    - name: Load certificates and keys
+      f5networks.f5_modules.bigip_ssl_key_cert:
+        key_name: "{{ item.name }}"
+        key_content: "{{ item.key }}"
+        cert_name: "{{ item.name }}"
+        cert_content: "{{ item.cert }}"
+        provider: "{{ bigip_provider }}"
+      loop: "{{ tls_certificates }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+      delegate_to: localhost
+
+    - name: Load CA certificates
+      f5networks.f5_modules.bigip_ssl_certificate:
+        name: "{{ item.name }}"
+        content: "{{ item.cert }}"
+        provider: "{{ bigip_provider }}"
+      loop: "{{ ca_certificates }}"
+      loop_control:
+        label: "{{ item.name }}"
+      delegate_to: localhost
+
+    - name: Load iRules
+      f5networks.f5_modules.bigip_irule:
+        module: ltm
+        name: "{{ item }}"
+        src: "{{ playbook_dir }}/../irules/{{ item }}.tcl"
+        provider: "{{ bigip_provider }}"
+      loop:
+        - security-headers
+        - mtls-identity
+      delegate_to: localhost
+
+    - name: Save the running config
+      f5networks.f5_modules.bigip_config:
+        save: true
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Deploy the AS3 declarations
+      f5networks.f5_bigip.bigip_as3_deploy:
+        content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../as3/' ~ item ~ '.json') }}"
+      loop:
+        - shared
+        - web-app
+        - api-mtls

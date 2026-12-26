@@ -1,0 +1,9 @@
+---
+# F5 collections for BIG-IP and F5OS.
+collections:
+  - name: f5networks.f5_modules
+    version: "1.46.0"
+  - name: f5networks.f5_bigip
+    version: "3.15.0"
+  - name: f5networks.f5os
+    version: "1.23.0"

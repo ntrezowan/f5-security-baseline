@@ -1,0 +1,31 @@
+---
+# Stops if F5OS has an active alarm or a deployed tenant is not running.
+- name: Read alarms
+  ansible.builtin.uri:
+    url: "{{ f5os_api }}/openconfig-system:system/alarms"
+    headers: "{{ f5os_headers }}"
+    return_content: true
+    status_code: [200, 204]
+  register: alarms
+  delegate_to: localhost
+
+- name: Read tenants
+  ansible.builtin.uri:
+    url: "{{ f5os_api }}/f5-tenants:tenants"
+    headers: "{{ f5os_headers }}"
+    return_content: true
+    status_code: [200, 204]
+  register: tenants
+  delegate_to: localhost
+
+- name: Stop if the appliance is not healthy
+  ansible.builtin.assert:
+    that:
+      - alarms.content | default('') is not search('severity')
+      - not_running | length == 0
+    fail_msg: "Active alarms, or tenants not running: {{ not_running | map(attribute='name') | list }}"
+  vars:
+    deployed: >-
+      {{ (tenants.json | default({})).get('f5-tenants:tenants', {}).get('tenant', [])
+         | selectattr('config.running-state', 'equalto', 'deployed') | list }}
+    not_running: "{{ deployed | rejectattr('state.status', 'equalto', 'Running') | list }}"
