@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "BIG-IP: AS3 and DO",
-    "description": "Log in, dry-run and deploy the AS3 and DO files in this repo. Set the Postman working directory to the repo folder.",
+    "description": "Pick the prod or nonprod environment first. VIPs are grouped by partition. AS3 requests only dry-run until you set dry_run to false in the environment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -12,6 +12,19 @@
       { "key": "in", "value": "header", "type": "string" }
     ]
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code === 202 && pm.request.url.getPath().includes('/appsvcs/declare')) {",
+          "    pm.environment.set('as3_task', pm.response.json().id);",
+          "}"
+        ]
+      }
+    }
+  ],
   "item": [
     {
       "name": "Login",
@@ -53,7 +66,7 @@
       ]
     },
     {
-      "name": "AS3",
+      "name": "AS3 status",
       "item": [
         {
           "name": "AS3 version",
@@ -64,110 +77,11 @@
           }
         },
         {
-          "name": "Current declaration",
+          "name": "AS3 settings (perAppDeploymentAllowed must be true)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare"
-          }
-        },
-        {
-          "name": "Dry run: shared",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/shared.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
-          }
-        },
-        {
-          "name": "Deploy: shared",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.environment.set('as3_task', pm.response.json().id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/shared.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
-          }
-        },
-        {
-          "name": "Dry run: web app",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/web-app.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
-          }
-        },
-        {
-          "name": "Deploy: web app",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.environment.set('as3_task', pm.response.json().id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/web-app.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
-          }
-        },
-        {
-          "name": "Dry run: API with mTLS",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/api-mtls.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?controls.dryRun=true"
-          }
-        },
-        {
-          "name": "Deploy: API with mTLS",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.environment.set('as3_task', pm.response.json().id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": { "mode": "file", "file": { "src": "as3/api-mtls.json" } },
-            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare?async=true"
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/settings"
           }
         },
         {
@@ -176,6 +90,90 @@
             "method": "GET",
             "header": [],
             "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/task/{{as3_task}}"
+          }
+        },
+        {
+          "name": "All partitions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partition: Common",
+      "item": [
+        {
+          "name": "Shared ciphers, address lists and logging",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"class\": \"ADC\",\n  \"schemaVersion\": \"3.50.0\",\n  \"id\": \"shared\",\n  \"label\": \"Shared ciphers, address lists and security logging\",\n  \"controls\": { \"class\": \"Controls\", \"dryRun\": {{dry_run}} },\n  \"Common\": {\n    \"class\": \"Tenant\",\n    \"Shared\": {\n      \"class\": \"Application\",\n      \"template\": \"shared\",\n      \"modern_rule\": {\n        \"class\": \"Cipher_Rule\",\n        \"remark\": \"TLS 1.3 and ECDHE with AES-GCM only\",\n        \"cipherSuites\": [\n          \"TLS13-AES256-GCM-SHA384\",\n          \"TLS13-CHACHA20-POLY1305-SHA256\",\n          \"TLS13-AES128-GCM-SHA256\",\n          \"ECDHE+AES-GCM\",\n          \"ECDHE_ECDSA+AES-GCM\"\n        ],\n        \"namedGroups\": [\"X25519\", \"P256\", \"P384\"],\n        \"signatureAlgorithms\": [\n          \"ECDSA-SHA256\",\n          \"ECDSA-SHA384\",\n          \"RSA-PSS-SHA256\",\n          \"RSA-PSS-SHA384\",\n          \"RSA-PKCS1-SHA256\",\n          \"RSA-PKCS1-SHA384\"\n        ]\n      },\n      \"modern_ciphers\": {\n        \"class\": \"Cipher_Group\",\n        \"remark\": \"Cipher group used by every TLS profile\",\n        \"order\": \"strength\",\n        \"allowCipherRules\": [{ \"use\": \"modern_rule\" }]\n      },\n      \"blocked_sources\": {\n        \"class\": \"Firewall_Address_List\",\n        \"remark\": \"Sources dropped on every virtual server\",\n        \"addresses\": [\"198.51.100.66\", \"198.51.100.128/28\"]\n      },\n      \"partner_sources\": {\n        \"class\": \"Firewall_Address_List\",\n        \"remark\": \"Partner networks allowed to call the API\",\n        \"addresses\": [\"198.51.100.32/28\"]\n      },\n      \"log_pool\": {\n        \"class\": \"Pool\",\n        \"remark\": \"Remote log collectors\",\n        \"monitors\": [\"tcp\"],\n        \"members\": [\n          { \"servicePort\": 6514, \"serverAddresses\": [\"{{log_server_1}}\", \"{{log_server_2}}\"] }\n        ]\n      },\n      \"log_hsl\": {\n        \"class\": \"Log_Destination\",\n        \"type\": \"remote-high-speed-log\",\n        \"protocol\": \"tcp\",\n        \"distribution\": \"adaptive\",\n        \"pool\": { \"use\": \"log_pool\" }\n      },\n      \"log_syslog\": {\n        \"class\": \"Log_Destination\",\n        \"type\": \"remote-syslog\",\n        \"format\": \"rfc5424\",\n        \"remoteHighSpeedLog\": { \"use\": \"log_hsl\" }\n      },\n      \"log_publisher\": {\n        \"class\": \"Log_Publisher\",\n        \"destinations\": [{ \"use\": \"log_syslog\" }]\n      },\n      \"firewall_log\": {\n        \"class\": \"Security_Log_Profile\",\n        \"remark\": \"Dropped and rejected packets\",\n        \"network\": {\n          \"publisher\": { \"use\": \"log_publisher\" },\n          \"logRuleMatchDrops\": true,\n          \"logRuleMatchRejects\": true,\n          \"logIpErrors\": true,\n          \"logTcpErrors\": true\n        }\n      },\n      \"waf_log\": {\n        \"class\": \"Security_Log_Profile\",\n        \"remark\": \"Illegal requests, including staged signatures\",\n        \"application\": {\n          \"localStorage\": false,\n          \"remoteStorage\": \"remote\",\n          \"protocol\": \"tcp\",\n          \"facility\": \"local3\",\n          \"maxEntryLength\": \"10k\",\n          \"responseLogging\": \"none\",\n          \"servers\": [\n            { \"address\": \"{{log_server_1}}\", \"port\": \"6515\" },\n            { \"address\": \"{{log_server_2}}\", \"port\": \"6515\" }\n          ],\n          \"storageFilter\": { \"requestType\": \"illegal-including-staged-signatures\" }\n        }\n      }\n    }\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partition: Web",
+      "item": [
+        {
+          "name": "Current VIPs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare/Web/applications"
+          }
+        },
+        {
+          "name": "VIP: www",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemaVersion\": \"3.50.0\",\n  \"id\": \"web\",\n  \"controls\": { \"class\": \"Controls\", \"dryRun\": {{dry_run}} },\n  \"www\": {\n    \"class\": \"Application\",\n    \"service\": {\n      \"class\": \"Service_HTTPS\",\n      \"remark\": \"Port 80 redirects to 443\",\n      \"virtualAddresses\": [\"{{web_vip}}\"],\n      \"virtualPort\": 443,\n      \"redirect80\": true,\n      \"snat\": \"auto\",\n      \"pool\": \"web_pool\",\n      \"serverTLS\": \"client_side_tls\",\n      \"clientTLS\": \"server_side_tls\",\n      \"profileHTTP\": { \"use\": \"http_profile\" },\n      \"policyWAF\": { \"use\": \"waf_policy\" },\n      \"policyFirewallEnforced\": { \"use\": \"firewall_policy\" },\n      \"securityLogProfiles\": [\n        { \"bigip\": \"/Common/Shared/waf_log\" },\n        { \"bigip\": \"/Common/Shared/firewall_log\" }\n      ],\n      \"iRules\": [{ \"bigip\": \"/Common/security-headers\" }]\n    },\n    \"web_pool\": {\n      \"class\": \"Pool\",\n      \"monitors\": [{ \"use\": \"web_health\" }],\n      \"members\": [\n        { \"servicePort\": 8443, \"serverAddresses\": [\"{{web_member_1}}\", \"{{web_member_2}}\"] }\n      ]\n    },\n    \"web_health\": {\n      \"class\": \"Monitor\",\n      \"monitorType\": \"https\",\n      \"send\": \"GET /healthz HTTP/1.1\\r\\nHost: {{web_host}}\\r\\nConnection: close\\r\\n\\r\\n\",\n      \"receive\": \"200 OK\"\n    },\n    \"http_profile\": {\n      \"class\": \"HTTP_Profile\",\n      \"hstsInsert\": true,\n      \"hstsPeriod\": 31536000,\n      \"hstsIncludeSubdomains\": false,\n      \"hstsPreload\": false,\n      \"xForwardedFor\": true,\n      \"trustXFF\": false\n    },\n    \"web_certificate\": {\n      \"class\": \"Certificate\",\n      \"certificate\": { \"bigip\": \"/Common/{{web_host}}.crt\" },\n      \"privateKey\": { \"bigip\": \"/Common/{{web_host}}.key\" }\n    },\n    \"client_side_tls\": {\n      \"class\": \"TLS_Server\",\n      \"remark\": \"TLS 1.2 and 1.3 only\",\n      \"certificates\": [{ \"certificate\": \"web_certificate\" }],\n      \"cipherGroup\": { \"bigip\": \"/Common/Shared/modern_ciphers\" },\n      \"ssl3Enabled\": false,\n      \"tls1_0Enabled\": false,\n      \"tls1_1Enabled\": false,\n      \"tls1_2Enabled\": true,\n      \"tls1_3Enabled\": true,\n      \"renegotiationEnabled\": false,\n      \"secureRenegotiation\": \"require-strict\"\n    },\n    \"server_side_tls\": {\n      \"class\": \"TLS_Client\",\n      \"remark\": \"Re-encrypt and verify the server certificate\",\n      \"cipherGroup\": { \"bigip\": \"/Common/Shared/modern_ciphers\" },\n      \"trustCA\": { \"bigip\": \"/Common/internal-ca.crt\" },\n      \"validateCertificate\": true,\n      \"serverName\": \"{{web_backend_host}}\",\n      \"tls1_0Enabled\": false,\n      \"tls1_1Enabled\": false,\n      \"tls1_2Enabled\": true,\n      \"tls1_3Enabled\": true\n    },\n    \"waf_policy\": {\n      \"class\": \"WAF_Policy\",\n      \"remark\": \"Pulled from waf/web-app.json\",\n      \"url\": \"https://{{config_host}}/waf/web-app.json\",\n      \"ignoreChanges\": false\n    },\n    \"firewall_policy\": {\n      \"class\": \"Firewall_Policy\",\n      \"rules\": [{ \"use\": \"firewall_rules\" }]\n    },\n    \"firewall_rules\": {\n      \"class\": \"Firewall_Rule_List\",\n      \"remark\": \"Public HTTPS, minus blocked sources\",\n      \"rules\": [\n        {\n          \"name\": \"drop-blocked-sources\",\n          \"action\": \"drop\",\n          \"protocol\": \"any\",\n          \"loggingEnabled\": true,\n          \"source\": {\n            \"addressLists\": [{ \"bigip\": \"/Common/Shared/blocked_sources\" }]\n          }\n        },\n        {\n          \"name\": \"allow-https\",\n          \"action\": \"accept\",\n          \"protocol\": \"tcp\",\n          \"destination\": { \"ports\": [\"443\"] }\n        },\n        {\n          \"name\": \"drop-all\",\n          \"action\": \"drop\",\n          \"protocol\": \"any\",\n          \"loggingEnabled\": true\n        }\n      ]\n    }\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare/Web/applications"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partition: Api",
+      "item": [
+        {
+          "name": "Current VIPs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare/Api/applications"
+          }
+        },
+        {
+          "name": "VIP: partner",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemaVersion\": \"3.50.0\",\n  \"id\": \"api\",\n  \"controls\": { \"class\": \"Controls\", \"dryRun\": {{dry_run}} },\n  \"partner\": {\n    \"class\": \"Application\",\n    \"service\": {\n      \"class\": \"Service_HTTPS\",\n      \"remark\": \"No port 80 listener\",\n      \"virtualAddresses\": [\"{{api_vip}}\"],\n      \"virtualPort\": 443,\n      \"redirect80\": false,\n      \"snat\": \"auto\",\n      \"persistenceMethods\": [],\n      \"pool\": \"api_pool\",\n      \"serverTLS\": \"client_side_tls\",\n      \"clientTLS\": \"server_side_tls\",\n      \"profileHTTP\": { \"use\": \"http_profile\" },\n      \"policyWAF\": { \"use\": \"waf_policy\" },\n      \"policyFirewallEnforced\": { \"use\": \"firewall_policy\" },\n      \"securityLogProfiles\": [\n        { \"bigip\": \"/Common/Shared/waf_log\" },\n        { \"bigip\": \"/Common/Shared/firewall_log\" }\n      ],\n      \"iRules\": [{ \"bigip\": \"/Common/mtls-identity\" }]\n    },\n    \"api_pool\": {\n      \"class\": \"Pool\",\n      \"monitors\": [{ \"use\": \"api_health\" }],\n      \"members\": [\n        { \"servicePort\": 8443, \"serverAddresses\": [\"{{api_member_1}}\", \"{{api_member_2}}\"] }\n      ]\n    },\n    \"api_health\": {\n      \"class\": \"Monitor\",\n      \"monitorType\": \"https\",\n      \"send\": \"GET /healthz HTTP/1.1\\r\\nHost: {{api_host}}\\r\\nConnection: close\\r\\n\\r\\n\",\n      \"receive\": \"200 OK\"\n    },\n    \"http_profile\": {\n      \"class\": \"HTTP_Profile\",\n      \"hstsInsert\": true,\n      \"hstsPeriod\": 31536000,\n      \"hstsIncludeSubdomains\": false,\n      \"xForwardedFor\": true,\n      \"trustXFF\": false\n    },\n    \"api_certificate\": {\n      \"class\": \"Certificate\",\n      \"certificate\": { \"bigip\": \"/Common/{{api_host}}.crt\" },\n      \"privateKey\": { \"bigip\": \"/Common/{{api_host}}.key\" }\n    },\n    \"client_side_tls\": {\n      \"class\": \"TLS_Server\",\n      \"remark\": \"Client certificate required on every connection\",\n      \"certificates\": [{ \"certificate\": \"api_certificate\" }],\n      \"authenticationMode\": \"require\",\n      \"authenticationFrequency\": \"every-time\",\n      \"authenticationTrustCA\": { \"bigip\": \"/Common/partner-ca.crt\" },\n      \"authenticationInviteCA\": { \"bigip\": \"/Common/partner-ca.crt\" },\n      \"cacheTimeout\": 0,\n      \"cipherGroup\": { \"bigip\": \"/Common/Shared/modern_ciphers\" },\n      \"ssl3Enabled\": false,\n      \"tls1_0Enabled\": false,\n      \"tls1_1Enabled\": false,\n      \"tls1_2Enabled\": true,\n      \"tls1_3Enabled\": true,\n      \"renegotiationEnabled\": false,\n      \"secureRenegotiation\": \"require-strict\"\n    },\n    \"server_side_tls\": {\n      \"class\": \"TLS_Client\",\n      \"remark\": \"Re-encrypt and verify the server certificate\",\n      \"cipherGroup\": { \"bigip\": \"/Common/Shared/modern_ciphers\" },\n      \"trustCA\": { \"bigip\": \"/Common/internal-ca.crt\" },\n      \"validateCertificate\": true,\n      \"serverName\": \"{{api_backend_host}}\",\n      \"tls1_0Enabled\": false,\n      \"tls1_1Enabled\": false,\n      \"tls1_2Enabled\": true,\n      \"tls1_3Enabled\": true\n    },\n    \"waf_policy\": {\n      \"class\": \"WAF_Policy\",\n      \"remark\": \"Pulled from waf/api.json\",\n      \"url\": \"https://{{config_host}}/waf/api.json\",\n      \"ignoreChanges\": false\n    },\n    \"firewall_policy\": {\n      \"class\": \"Firewall_Policy\",\n      \"rules\": [{ \"use\": \"firewall_rules\" }]\n    },\n    \"firewall_rules\": {\n      \"class\": \"Firewall_Rule_List\",\n      \"remark\": \"Partner networks only\",\n      \"rules\": [\n        {\n          \"name\": \"allow-partners\",\n          \"action\": \"accept\",\n          \"protocol\": \"tcp\",\n          \"loggingEnabled\": true,\n          \"source\": {\n            \"addressLists\": [{ \"bigip\": \"/Common/Shared/partner_sources\" }]\n          },\n          \"destination\": { \"ports\": [\"443\"] }\n        },\n        {\n          \"name\": \"drop-all\",\n          \"action\": \"drop\",\n          \"protocol\": \"any\",\n          \"loggingEnabled\": true\n        }\n      ]\n    }\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "https://{{bigip_host}}/mgmt/shared/appsvcs/declare/Api/applications"
           }
         }
       ]
@@ -192,7 +190,7 @@
           }
         },
         {
-          "name": "Apply device hardening",
+          "name": "Apply device hardening (no dry run)",
           "request": {
             "method": "POST",
             "header": [

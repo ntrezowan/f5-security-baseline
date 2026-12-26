@@ -10,5 +10,5 @@
 *.ucs
 *vault*.yml
 *.postman_environment.json
-!example.postman_environment.json
+!*.example.postman_environment.json
 *.retry

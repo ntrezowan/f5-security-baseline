@@ -5,7 +5,7 @@
 - `waf`: WAF policies for a web app and an API
 - `irules`: security headers and client certificate identity
 - `f5os`: rSeries hardening (ciphers, passwords, timeouts, allowed IPs, LDAP login, logging)
-- `postman`: collections to dry-run and deploy AS3, DO, and F5OS files
+- `postman`: prod and nonprod environments, with AS3 VIPs grouped by partition. AS3 requests only dry-run until `dry_run` is set to `false`.
 - `ansible`: playbooks for hardening, upgrades, backups, and new hardware
 
 ## Ansible playbooks
