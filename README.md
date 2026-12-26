@@ -5,8 +5,15 @@
 - `waf`: WAF policies for a web app and an API
 - `irules`: security headers and client certificate identity
 - `f5os`: rSeries hardening (ciphers, passwords, timeouts, allowed IPs, LDAP login, logging)
-- `postman`: prod and nonprod environments, with AS3 VIPs grouped by partition. AS3 requests only dry-run until `dry_run` is set to `false`. Also uploads QKViews to iHealth and downloads the reports.
+- `postman`: collections for AS3, F5OS, and the iHealth API, with prod and nonprod environments
 - `ansible`: playbooks for hardening, upgrades, backups, and new hardware
+
+## Postman collections
+
+- `bigip.postman_collection.json`: AS3 VIPs grouped by partition, and device hardening. AS3 requests only dry-run until `dry_run` is set to `false`.
+- `f5os.postman_collection.json`: F5OS health checks and hardening
+- `ihealth.postman_collection.json`: iHealth API. Uploads, lists, and deletes QKViews, and downloads the diagnostics report as PDF, CSV, or XML.
+- `prod.example` and `nonprod.example`: environments with the F5 hosts, VIPs, and pool members
 
 ## Ansible playbooks
 
