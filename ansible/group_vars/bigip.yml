@@ -1,5 +1,5 @@
 ---
-# BIG-IP connection, certificates, and upgrade target.
+# BIG-IP connection, certificates, logging, and upgrade target.
 ansible_connection: ansible.netcommon.httpapi
 ansible_network_os: f5networks.f5_bigip.bigip
 ansible_user: "{{ vault_bigip_user }}"
@@ -14,6 +14,20 @@ bigip_standalone: false
 bigip_image: /srv/images/BIGIP-17.5.x-PLACEHOLDER_CHANGE_ME.iso
 bigip_version: PLACEHOLDER_CHANGE_ME
 bigip_volume: HD1.2
+
+# Log collectors that accept syslog over TLS on port 6514.
+# The name must match their certificate.
+log_collectors:
+  name: logs.example.com
+  addresses:
+    - 192.0.2.50
+    - 192.0.2.51
+
+# Address on the BIG-IP that encrypts logs. as3/shared.json uses it too.
+log_encryptor:
+  address: 198.51.100.242
+  self_ip: 198.51.100.241
+  netmask: 255.255.255.240
 
 # WAF policies tuned on the device, outside AS3.
 asm_policies:

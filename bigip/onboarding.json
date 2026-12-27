@@ -100,16 +100,6 @@
       "snmpV1": false,
       "snmpV2c": false
     },
-    "syslogPrimary": {
-      "class": "SyslogRemoteServer",
-      "host": "192.0.2.50",
-      "remotePort": 514
-    },
-    "syslogSecondary": {
-      "class": "SyslogRemoteServer",
-      "host": "192.0.2.51",
-      "remotePort": 514
-    },
     "adminSources": {
       "class": "NetAddressList",
       "remark": "Admin network and jump hosts",

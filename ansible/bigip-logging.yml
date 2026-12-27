@@ -1,0 +1,104 @@
+---
+# Encrypts all BIG-IP logs. BIG-IP cannot send syslog or WAF logs over TLS itself,
+# so they go to a virtual server on the box that sends them on over TLS.
+# Run it after bigip-harden.yml and before bigip-apps.yml.
+- name: Encrypt BIG-IP remote logging
+  hosts: bigip
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Load the CA that signed the log collector certificate
+      f5networks.f5_modules.bigip_ssl_certificate:
+        name: internal-ca
+        content: "{{ vault_internal_ca }}"
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Create a VLAN with no interfaces, so plain logs never leave the box
+      f5networks.f5_modules.bigip_vlan:
+        name: log-local
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Create the self IP on that VLAN
+      f5networks.f5_modules.bigip_selfip:
+        name: log-local
+        address: "{{ log_encryptor.self_ip }}"
+        netmask: "{{ log_encryptor.netmask }}"
+        vlan: log-local
+        traffic_group: /Common/traffic-group-local-only
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Create the pool of log collectors
+      f5networks.f5_modules.bigip_pool:
+        name: log-collectors
+        monitors:
+          - /Common/tcp_half_open
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Add the log collectors
+      f5networks.f5_modules.bigip_pool_member:
+        pool: log-collectors
+        address: "{{ item }}"
+        port: 6514
+        provider: "{{ bigip_provider }}"
+      loop: "{{ log_collectors.addresses }}"
+      delegate_to: localhost
+
+    - name: Create the TLS profile that checks the collector certificate
+      f5networks.f5_modules.bigip_profile_server_ssl:
+        name: log-collectors
+        ca_file: /Common/internal-ca.crt
+        server_certificate: require
+        authenticate_name: "{{ log_collectors.name }}"
+        server_name: "{{ log_collectors.name }}"
+        secure_renegotiation: require-strict
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Create the address on each unit, so the standby can log too
+      f5networks.f5_modules.bigip_virtual_address:
+        address: "{{ log_encryptor.address }}"
+        traffic_group: /Common/traffic-group-local-only
+        auto_delete: false
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Create the virtual server that encrypts the logs
+      f5networks.f5_modules.bigip_virtual_server:
+        name: log-encryptor
+        destination: "{{ log_encryptor.address }}"
+        port: 514
+        ip_protocol: tcp
+        pool: log-collectors
+        profiles:
+          - tcp
+          - name: log-collectors
+            context: server-side
+        enabled_vlans:
+          - log-local
+        snat: automap
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost
+
+    - name: Send system and audit logs to the virtual server
+      ansible.builtin.uri:
+        url: "https://{{ bigip_provider.server }}/mgmt/tm/sys/syslog"
+        method: PATCH
+        url_username: "{{ bigip_provider.user }}"
+        url_password: "{{ bigip_provider.password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          include: >-
+            destination d_log_encryptor { tcp("{{ log_encryptor.address }}" port(514)); };
+            log { source(s_syslog_pipe); destination(d_log_encryptor); };
+      delegate_to: localhost
+
+    - name: Save the running config
+      f5networks.f5_modules.bigip_config:
+        save: true
+        provider: "{{ bigip_provider }}"
+      delegate_to: localhost

@@ -18,6 +18,7 @@
 ## Ansible playbooks
 
 - `bigip-harden.yml` and `f5os-harden.yml`: apply the hardening files, one device at a time
+- `bigip-logging.yml`: sends system, audit, firewall, and WAF logs over TLS. Run it before `bigip-apps.yml` or the AS3 requests in Postman.
 - `bigip-upgrade.yml`: upgrades the standby unit. It checks HA state and config, saves an encrypted UCS, installs on the spare volume, reboots, and compares object counts. The old volume stays for rollback.
 - `f5os-upgrade.yml`: upgrades one appliance. It checks alarms and tenants, saves a config backup, makes sure the rollback image is staged, installs, and checks health again.
 - `f5os-tenant.yml`: creates a BIG-IP tenant on rSeries when moving to new hardware

@@ -63,16 +63,15 @@
         },
         "log_pool": {
           "class": "Pool",
-          "remark": "Remote log collectors",
+          "remark": "Virtual server on this BIG-IP that sends logs over TLS",
           "monitors": [
             "tcp"
           ],
           "members": [
             {
-              "servicePort": 6514,
+              "servicePort": 514,
               "serverAddresses": [
-                "192.0.2.50",
-                "192.0.2.51"
+                "198.51.100.242"
               ]
             }
           ]
@@ -127,12 +126,8 @@
             "responseLogging": "none",
             "servers": [
               {
-                "address": "192.0.2.50",
-                "port": "6515"
-              },
-              {
-                "address": "192.0.2.51",
-                "port": "6515"
+                "address": "198.51.100.242",
+                "port": "514"
               }
             ],
             "storageFilter": {

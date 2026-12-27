@@ -15,4 +15,7 @@
 
 - name: Keep the counts
   ansible.builtin.set_fact:
-    object_count: "{{ objects.results | map(attribute='json') | map(attribute='items', default=[]) | map('length') | list }}"
+    object_count: "{{ object_count | default({}) | combine({item.item: item.json.get('items', []) | length}) }}"
+  loop: "{{ objects.results }}"
+  loop_control:
+    label: "{{ item.item }}"
